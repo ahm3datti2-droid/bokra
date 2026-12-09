@@ -230,9 +230,12 @@ export default async function AdminPage() {
       )}
 
       <h2 className="mt-10 text-2xl font-black text-royal-dark">الدروس</h2>
-      <p className="mt-2 font-bold text-gray-500">
-        إدارة الدروس الكاملة (إنشاء وتعديل ونشر) تأتي في المرحلة 3
-      </p>
+      <Link
+        href="/admin/lessons"
+        className="mt-3 inline-block rounded-full bg-coral px-6 py-3 font-black text-white shadow hover:bg-coral-dark"
+      >
+        إدارة الدروس — إنشاء وتعديل ونشر
+      </Link>
       {lessons.length === 0 ? (
         <p className="mt-4 rounded-3xl border-2 border-gray-100 bg-white p-6 font-bold text-gray-500 shadow-sm">
           لا توجد دروس في قاعدة البيانات بعد

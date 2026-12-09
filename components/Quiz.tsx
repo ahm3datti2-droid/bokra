@@ -1,12 +1,54 @@
+// اختبار تفاعلي بتصحيح فوري ونجوم
+// عند اكتمال الاختبار يحفظ النتيجة في قاعدة البيانات
+// إن كان الطالب مسجل دخوله بحسابه
+
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { QuizQuestion } from "@/lib/data";
+import { saveQuizAttempt } from "@/lib/actions/quiz";
 
-export default function Quiz({ questions }: { questions: QuizQuestion[] }) {
+export default function Quiz({
+  questions,
+  exerciseId,
+  lessonId,
+  lessonSlug,
+  studentId,
+}: {
+  questions: QuizQuestion[];
+  exerciseId?: string;
+  lessonId?: string;
+  lessonSlug?: string;
+  studentId?: string | null;
+}) {
   const [picked, setPicked] = useState<(number | null)[]>(questions.map(() => null));
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const savedFor = useRef("");
+
+  useEffect(() => {
+    if (!done || saved) return;
+    if (!studentId || !exerciseId || !lessonId || !lessonSlug) return;
+    const key = `${lessonId}-${score}-${questions.length}`;
+    if (savedFor.current === key) return;
+    savedFor.current = key;
+    saveQuizAttempt({
+      studentId,
+      exerciseId,
+      lessonId,
+      lessonSlug,
+      score,
+      total: questions.length,
+    }).then((result) => {
+      if (result.ok) {
+        setSaved(true);
+      } else {
+        setSaveError(result.error ?? "تعذر حفظ النتيجة");
+      }
+    });
+  }, [done, saved, studentId, exerciseId, lessonId, lessonSlug, score, questions.length]);
 
   function choose(qi: number, oi: number) {
     if (picked[qi] !== null) return;
@@ -25,6 +67,9 @@ export default function Quiz({ questions }: { questions: QuizQuestion[] }) {
     setPicked(questions.map(() => null));
     setScore(0);
     setDone(false);
+    setSaved(false);
+    setSaveError("");
+    savedFor.current = "";
   }
 
   return (
@@ -93,6 +138,20 @@ export default function Quiz({ questions }: { questions: QuizQuestion[] }) {
                 : "لا بأس، راجع الدرس مرة أخرى وحاول من جديد"}
           </p>
           <p className="mt-2 text-3xl">{"★".repeat(score) + "☆".repeat(questions.length - score)}</p>
+          {studentId && exerciseId && (
+            <p className="mt-2 text-sm font-bold text-turquoise-dark">
+              {saved
+                ? "تم حفظ نتيجتك في لوحتك"
+                : saveError
+                  ? saveError
+                  : "جار حفظ نتيجتك"}
+            </p>
+          )}
+          {!studentId && (
+            <p className="mt-2 text-sm font-bold text-gray-500">
+              سجل دخول طفلك بحسابه لحفظ النتيجة والنجوم في لوحته
+            </p>
+          )}
           <button
             type="button"
             onClick={restart}

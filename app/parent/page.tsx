@@ -1,8 +1,10 @@
 // لوحة ولي الأمر: أبناؤه، مستوى كل طفل، نتائج الاختبارات،
 // الدروس المكتملة — كلها من Supabase فعلا
 
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import AddChildForm from "@/components/AddChildForm";
+import LinkStudentForm from "@/components/LinkStudentForm";
 import DbNotConfigured from "@/components/DbNotConfigured";
 import { getGrade } from "@/lib/data";
 import {
@@ -15,6 +17,7 @@ type ChildRow = {
   id: string;
   name: string;
   grade_slug: string;
+  user_id: string | null;
 };
 
 type ProgressRow = {
@@ -54,7 +57,7 @@ export default async function ParentPage() {
 
   const { data: directChildren, error: childrenError } = await supabase
     .from("students")
-    .select("id, name, grade_slug")
+    .select("id, name, grade_slug, user_id")
     .eq("parent_id", current.user.id)
     .order("created_at", { ascending: true });
 
@@ -68,7 +71,7 @@ export default async function ParentPage() {
 
   const { data: linkedChildren } = await supabase
     .from("parent_children")
-    .select("students(id, name, grade_slug)")
+    .select("students(id, name, grade_slug, user_id)")
     .eq("parent_id", current.user.id);
 
   const childrenMap = new Map<string, ChildRow>();
@@ -123,6 +126,12 @@ export default async function ParentPage() {
       <h2 className="mt-10 text-2xl font-black text-royal-dark">أضف طفلا جديدا</h2>
       <AddChildForm />
 
+      <h2 className="mt-10 text-2xl font-black text-royal-dark">اربط حساب طالب بملف طفلك</h2>
+      <p className="mt-2 font-bold text-gray-500">
+        إن كان لطفلك حساب طالب خاص به، اكتب بريده هنا ليرى لوحته ونتائجه ونجومه عند دخوله
+      </p>
+      <LinkStudentForm children={children} />
+
       <h2 className="mt-10 text-2xl font-black text-royal-dark">أبناؤك</h2>
       {children.length === 0 ? (
         <div className="mt-4 rounded-3xl border-2 border-gray-100 bg-white p-6 shadow-sm">
@@ -147,6 +156,19 @@ export default async function ParentPage() {
                 <p className="mt-1 font-bold text-gray-500">
                   {grade?.name ?? child.grade_slug}
                 </p>
+                <p className="mt-2 text-sm font-bold">
+                  {child.user_id ? (
+                    <span className="text-turquoise-dark">حساب الطالب مرتبط</span>
+                  ) : (
+                    <span className="text-gray-500">حساب الطالب غير مرتبط بعد</span>
+                  )}
+                </p>
+                <Link
+                  href={`/parent/reports/${child.id}`}
+                  className="mt-3 inline-block rounded-full bg-sunny px-4 py-2 text-sm font-black text-royal-dark shadow hover:bg-sunny-light"
+                >
+                  التقرير الأسبوعي
+                </Link>
                 <div className="mt-4 grid grid-cols-2 gap-3 text-center">
                   <div className="rounded-2xl bg-royal-light p-3">
                     <p className="text-2xl font-black text-royal-dark">{completed}</p>
@@ -183,8 +205,8 @@ export default async function ParentPage() {
       <div className="mt-10 rounded-3xl bg-turquoise-light p-6">
         <h2 className="text-xl font-black text-royal-dark">التقرير الأسبوعي</h2>
         <p className="mt-2 leading-relaxed text-gray-700">
-          التقرير الأسبوعي القابل للطباعة PDF لكل طفل يصل في المرحلة 3،
-          مع نقاط القوة والضعف في المواد الثلاث.
+          افتح التقرير الأسبوعي لأي طفل من بطاقته بالأعلى: الدروس المكتملة، ونتائج
+          الاختبارات، ونقاط القوة والضعف في المواد الثلاث، مع زر لطباعته أو حفظه PDF.
         </p>
       </div>
     </div>

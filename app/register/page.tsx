@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 export default function RegisterPage() {
   const router = useRouter();
   const configured = isSupabaseConfigured();
+  const [accountType, setAccountType] = useState<"parent" | "student">("parent");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,7 +42,7 @@ export default function RegisterPage() {
       setError("كلمتا السر غير متطابقتين");
       return;
     }
-    if (!childName.trim()) {
+    if (accountType === "parent" && !childName.trim()) {
       setError("اكتب اسم الطفل أولا");
       return;
     }
@@ -49,7 +50,7 @@ export default function RegisterPage() {
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { full_name: fullName.trim(), role: "parent" } },
+      options: { data: { full_name: fullName.trim(), role: accountType } },
     });
     if (signUpError || !data.user) {
       setError(
@@ -61,13 +62,22 @@ export default function RegisterPage() {
       return;
     }
     const userId = data.user.id;
-    // عند تفعيل تأكيد البريد لا توجد جلسة بعد، فيكتفي ولي الأمر
-    // بتأكيد بريده ثم يضيف طفله من لوحة ولي الأمر بعد الدخول
+    // عند تفعيل تأكيد البريد لا توجد جلسة بعد، فيكتفي المستخدم
+    // بتأكيد بريده ثم يسجل الدخول
     if (!data.session) {
       setInfo(
-        "تم إنشاء الحساب بنجاح، أكد بريدك من الرسالة التي وصلتك ثم سجل الدخول، وبعدها أضف طفلك من لوحة ولي الأمر",
+        "تم إنشاء الحساب بنجاح، أكد بريدك من الرسالة التي وصلتك ثم سجل الدخول" +
+          (accountType === "parent"
+            ? "، وبعدها أضف طفلك من لوحة ولي الأمر"
+            : ""),
       );
       setLoading(false);
+      return;
+    }
+    // حساب الطالب: يذهب إلى لوحته، ويربطه ولي أمره بملفه بعد ذلك
+    if (accountType === "student") {
+      router.push("/student");
+      router.refresh();
       return;
     }
     // إنشاء ملف ولي الأمر والطفل الأول
@@ -104,10 +114,30 @@ export default function RegisterPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
       <div className="mx-auto max-w-md text-center">
-        <h1 className="text-3xl font-black text-royal-dark">سجل ولي أمر جديد</h1>
+        <h1 className="text-3xl font-black text-royal-dark">
+          {accountType === "parent" ? "سجل ولي أمر جديد" : "سجل حساب طالب"}
+        </h1>
         <p className="mt-2 font-bold text-gray-500">
-          حساب مجاني بالكامل، أضف طفلك وابدأ التعلم اليوم
+          {accountType === "parent"
+            ? "حساب مجاني بالكامل، أضف طفلك وابدأ التعلم اليوم"
+            : "حساب مجاني بالكامل، يربطه ولي أمرك بملفك بعد التسجيل"}
         </p>
+        <div className="mx-auto mt-5 flex w-fit rounded-full bg-royal-light p-1 font-black">
+          <button
+            type="button"
+            onClick={() => setAccountType("parent")}
+            className={`rounded-full px-5 py-2 ${accountType === "parent" ? "bg-royal text-white shadow" : "text-royal-dark"}`}
+          >
+            أنا ولي أمر
+          </button>
+          <button
+            type="button"
+            onClick={() => setAccountType("student")}
+            className={`rounded-full px-5 py-2 ${accountType === "student" ? "bg-royal text-white shadow" : "text-royal-dark"}`}
+          >
+            أنا طالب
+          </button>
+        </div>
       </div>
 
       {!configured && (
@@ -122,7 +152,7 @@ export default function RegisterPage() {
       >
         <div>
           <label htmlFor="full-name" className="block text-sm font-black text-royal-dark">
-            اسم ولي الأمر
+            {accountType === "parent" ? "اسم ولي الأمر" : "اسم الطالب"}
           </label>
           <input
             id="full-name"
@@ -185,8 +215,9 @@ export default function RegisterPage() {
             />
           </div>
         </div>
-        <div className="mt-6 rounded-2xl bg-turquoise-light p-4">
-          <p className="font-black text-royal-dark">الطفل الأول</p>
+        {accountType === "parent" && (
+          <div className="mt-6 rounded-2xl bg-turquoise-light p-4">
+            <p className="font-black text-royal-dark">الطفل الأول</p>
           <div className="mt-3">
             <label htmlFor="child-name" className="block text-sm font-black text-royal-dark">
               اسم الطفل
@@ -220,7 +251,8 @@ export default function RegisterPage() {
               ))}
             </select>
           </div>
-        </div>
+          </div>
+        )}
         {error && <p className="mt-4 font-bold text-coral-dark">{error}</p>}
         {info && <p className="mt-4 font-bold text-turquoise-dark">{info}</p>}
         <button

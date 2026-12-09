@@ -1,16 +1,75 @@
+// صفحة المرحلة: دروسها المنشورة من قاعدة البيانات أولا،
+// وتعود للبيانات المحلية عند غياب قاعدة البيانات
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GRADES, SUBJECTS, getGrade, getLessonsForGrade } from "@/lib/data";
+import { getServerClient } from "@/lib/supabase/server";
 
 export function generateStaticParams() {
   return GRADES.map((g) => ({ grade: g.slug }));
 }
 
-export default function GradePage({ params }: { params: { grade: string } }) {
+type DbLessonRow = {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  unit_id: string;
+  sort_order: number;
+};
+
+type DbUnitRow = {
+  id: string;
+  subject_slug: string;
+  grade_slug: string;
+};
+
+export default async function GradePage({ params }: { params: { grade: string } }) {
   const grade = getGrade(params.grade);
   if (!grade) notFound();
 
-  const lessons = getLessonsForGrade(grade.slug);
+  const supabase = await getServerClient();
+  let dbLessons: {
+    slug: string;
+    title: string;
+    subtitle: string;
+    subjectSlug: string;
+  }[] | null = null;
+
+  if (supabase) {
+    const { data: unitsData } = await supabase
+      .from("units")
+      .select("id, subject_slug, grade_slug")
+      .eq("grade_slug", grade.slug);
+    const units = (unitsData ?? []) as DbUnitRow[];
+    const unitIds = units.map((u) => u.id);
+    if (unitIds.length > 0) {
+      const { data: lessonsData } = await supabase
+        .from("lessons")
+        .select("id, slug, title, subtitle, unit_id, sort_order")
+        .in("unit_id", unitIds)
+        .eq("published", true)
+        .order("sort_order", { ascending: true });
+      const unitsMap = new Map(units.map((u) => [u.id, u]));
+      dbLessons = ((lessonsData ?? []) as DbLessonRow[]).map((l) => ({
+        slug: l.slug,
+        title: l.title,
+        subtitle: l.subtitle ?? "",
+        subjectSlug: unitsMap.get(l.unit_id)?.subject_slug ?? "arabic",
+      }));
+    } else {
+      dbLessons = [];
+    }
+  }
+
+  const staticLessons = getLessonsForGrade(grade.slug).map((l) => ({
+    slug: l.slug,
+    title: l.title,
+    subtitle: l.subtitle,
+    subjectSlug: l.subjectSlug,
+  }));
+  const lessons = dbLessons ?? staticLessons;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

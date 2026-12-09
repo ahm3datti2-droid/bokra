@@ -141,6 +141,25 @@ export default async function StudentPage() {
   // دروس المرحلة من البيانات المحلية تكملة عند عدم وجود دروس منشورة بعد
   const localLessons = publishedLessons.length === 0;
 
+  // شارات مشتقة من التقدم الفعلي (تظهر فورا دون انتظار إدخال يدوي)
+  const derivedBadges: { badge: string; title: string }[] = [];
+  if (completedIds.size >= 1) {
+    derivedBadges.push({ badge: "🌟", title: "أول درس مكتمل" });
+  }
+  if (progress.some((p) => p.stars === 3)) {
+    derivedBadges.push({ badge: "⭐", title: "ثلاث نجوم في درس واحد" });
+  }
+  if (completedIds.size >= 5) {
+    derivedBadges.push({ badge: "🏅", title: "خمسة دروس مكتملة" });
+  }
+  if (totalStars >= 10) {
+    derivedBadges.push({ badge: "👑", title: "عشر نجوم" });
+  }
+  const allBadges = [
+    ...derivedBadges,
+    ...achievements.map((a) => ({ badge: a.badge, title: a.title })),
+  ];
+
   const totalLessons = publishedLessons.length;
   const percent =
     totalLessons > 0
@@ -185,7 +204,7 @@ export default async function StudentPage() {
         </div>
         <div className="rounded-3xl bg-turquoise-light p-6">
           <p className="text-4xl font-black text-royal-dark">
-            {achievements.length} شارة
+            {allBadges.length} شارة
           </p>
           <p className="mt-1 font-bold text-gray-600">شاراتك وإنجازاتك</p>
           <p className="mt-1 text-sm text-gray-500">
@@ -244,14 +263,14 @@ export default async function StudentPage() {
         </div>
         <div className="rounded-3xl border-2 border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-black text-royal-dark">شاراتك</h2>
-          {achievements.length === 0 ? (
+          {allBadges.length === 0 ? (
             <p className="mt-3 font-bold text-gray-500">
               لا توجد شارات بعد، أكمل دروسك واختباراتك لتحصل على أول شارة
             </p>
           ) : (
             <ul className="mt-3 space-y-2">
-              {achievements.map((a) => (
-                <li key={`${a.badge}-${a.earned_at}`} className="font-bold text-gray-700">
+              {allBadges.map((a, i) => (
+                <li key={`${a.badge}-${a.title}-${i}`} className="font-bold text-gray-700">
                   {a.badge} {a.title}
                 </li>
               ))}
