@@ -13,7 +13,7 @@ export default function Header() {
           <span className="leading-tight">
             <span className="block text-2xl font-black text-royal-dark">بُكرة</span>
             <span className="block text-xs font-bold text-turquoise-dark">
-              نتعلم النهارده.. ونبني بكرة
+              نتعلم النهارده ونبني بكرة
             </span>
           </span>
         </Link>

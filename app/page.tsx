@@ -12,11 +12,11 @@ export default function HomePage() {
           </p>
           <img
             src="/header.png"
-            alt="بُكرة — نتعلم النهارده.. ونبني بكرة"
+            alt="بُكرة — نتعلم النهارده ونبني بكرة"
             className="mx-auto mt-6 w-full max-w-5xl rounded-3xl shadow-lg"
           />
-          <h1 className="sr-only">بُكرة — نتعلم النهارده.. ونبني بكرة</h1>
-          <p className="mt-4 text-2xl font-black sm:text-4xl">نتعلم النهارده.. ونبني بكرة</p>
+          <h1 className="sr-only">بُكرة — نتعلم النهارده ونبني بكرة</h1>
+          <p className="mt-4 text-2xl font-black sm:text-4xl">نتعلم النهارده ونبني بكرة</p>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-white/90">
             منصة عربية لتأسيس الأطفال من KG1 حتى الصف السادس الابتدائي في اللغة العربية
             واللغة الإنجليزية والرياضيات، بدروس مبسطة وتدريبات تفاعلية وأوراق عمل قابلة

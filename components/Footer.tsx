@@ -7,7 +7,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
         <div>
           <p className="text-2xl font-black">بُكرة</p>
-          <p className="mt-2 font-bold text-turquoise-light">نتعلم النهارده.. ونبني بكرة</p>
+          <p className="mt-2 font-bold text-turquoise-light">نتعلم النهارده ونبني بكرة</p>
           <p className="mt-3 text-sm leading-relaxed text-white/80">
             منصة تعليمية عربية مجانية لتأسيس الأطفال من KG1 حتى الصف السادس الابتدائي، وفق
             المنهج المصري الرسمي، بمحتوى أصلي مبسط.
