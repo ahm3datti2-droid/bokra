@@ -54,6 +54,10 @@ export default function LessonForm({
   const [worksheetText, setWorksheetText] = useState(
     (initial?.worksheet ?? []).join("\n"),
   );
+  const [videoUrl, setVideoUrl] = useState(initial?.videoUrl ?? "");
+  const [gameItemsText, setGameItemsText] = useState(
+    (initial?.gameItems ?? []).join("، "),
+  );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -89,6 +93,8 @@ export default function LessonForm({
       sections,
       questions,
       worksheet: worksheetText.split("\n"),
+      videoUrl,
+      gameItems: gameItemsText.split("،").map((s) => s.trim()),
     };
     setLoading(true);
     const result =
@@ -313,6 +319,38 @@ export default function LessonForm({
         >
           إضافة سؤال
         </button>
+      </div>
+
+      <div>
+        <label htmlFor="lesson-video" className="block text-sm font-black text-royal-dark">
+          رابط فيديو تعليمي (يوتيوب — اختياري)
+        </label>
+        <input
+          id="lesson-video"
+          type="text"
+          dir="ltr"
+          value={videoUrl}
+          onChange={(e) => setVideoUrl(e.target.value)}
+          placeholder="مثال: https://www.youtube.com/watch?v=..."
+          className="mt-1 w-full rounded-2xl border-2 border-gray-200 px-4 py-2 font-bold outline-none focus:border-turquoise"
+        />
+      </div>
+
+      <div>
+        <label htmlFor="lesson-game" className="block text-sm font-black text-royal-dark">
+          لعبة الترتيب (عناصر مفصولة بفاصلة — اختياري)
+        </label>
+        <input
+          id="lesson-game"
+          type="text"
+          value={gameItemsText}
+          onChange={(e) => setGameItemsText(e.target.value)}
+          placeholder="مثال: أ، ب، ت، ث"
+          className="mt-1 w-full rounded-2xl border-2 border-gray-200 px-4 py-2 font-bold outline-none focus:border-turquoise"
+        />
+        <p className="mt-1 text-sm font-bold text-gray-500">
+          الطفل يضغط العناصر بالترتيب الصحيح — اكتبها بالترتيب من الأول للآخر
+        </p>
       </div>
 
       <div>

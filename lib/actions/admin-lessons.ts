@@ -31,6 +31,8 @@ export type LessonFormData = {
   sections: LessonSectionInput[];
   questions: LessonQuestionInput[];
   worksheet: string[];
+  videoUrl: string;
+  gameItems: string[];
 };
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -81,6 +83,8 @@ export async function createLesson(
       explain: q.explain.trim(),
     }));
   const worksheet = cleanLines(data.worksheet);
+  const videoUrl = (data.videoUrl ?? "").trim();
+  const gameItems = cleanLines(data.gameItems ?? []);
 
   const { data: existing } = await supabase
     .from("lessons")
@@ -91,6 +95,16 @@ export async function createLesson(
     return { ok: false, error: "يوجد درس آخر بنفس الرابط المختصر" };
   }
 
+  // ترتيب الدرس الجديد بعد آخر درس في نفس الوحدة
+  const { data: lastOrder } = await supabase
+    .from("lessons")
+    .select("sort_order")
+    .eq("unit_id", data.unitId)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .single();
+  const sortOrder = ((lastOrder as { sort_order: number } | null)?.sort_order ?? 0) + 1;
+
   const { data: lesson, error: lessonError } = await supabase
     .from("lessons")
     .insert({
@@ -100,8 +114,10 @@ export async function createLesson(
       subtitle: data.subtitle.trim(),
       goals,
       content: sections,
+      video_url: videoUrl || null,
+      game_items: gameItems.length > 0 ? gameItems : null,
       published: data.published,
-      sort_order: 0,
+      sort_order: sortOrder,
     })
     .select("id, slug")
     .single();
@@ -171,6 +187,8 @@ export async function updateLesson(
       explain: q.explain.trim(),
     }));
   const worksheet = cleanLines(data.worksheet);
+  const videoUrl = (data.videoUrl ?? "").trim();
+  const gameItems = cleanLines(data.gameItems ?? []);
 
   const { data: lesson, error: lessonError } = await supabase
     .from("lessons")
@@ -180,6 +198,8 @@ export async function updateLesson(
       subtitle: data.subtitle.trim(),
       goals,
       content: sections,
+      video_url: videoUrl || null,
+      game_items: gameItems.length > 0 ? gameItems : null,
       published: data.published,
     })
     .eq("id", data.id)
@@ -189,36 +209,76 @@ export async function updateLesson(
     return { ok: false, error: "تعذر حفظ التعديلات" };
   }
 
-  // إعادة بناء التدريب والأسئلة وورقة العمل من جديد
-  await supabase.from("exercises").delete().eq("lesson_id", data.id);
-  await supabase.from("worksheets").delete().eq("lesson_id", data.id);
-
-  if (questions.length > 0) {
+  // مزامنة التدريب والأسئلة دون مسح السجل: نحافظ على صف التدريب
+  // نفسه (محاولات الطلاب مرتبطة به)، ونحدّث أسئلته في مكانها
+  const { data: exercisesData } = await supabase
+    .from("exercises")
+    .select("id")
+    .eq("lesson_id", data.id)
+    .order("sort_order", { ascending: true });
+  const exerciseRows = (exercisesData ?? []) as { id: string }[];
+  let exerciseId: string | null = exerciseRows[0]?.id ?? null;
+  if (!exerciseId && questions.length > 0) {
     const { data: exercise } = await supabase
       .from("exercises")
       .insert({ lesson_id: data.id, title: "اختبر نفسك", kind: "quiz", sort_order: 1 })
       .select("id")
       .single();
-    if (exercise) {
-      await supabase.from("questions").insert(
-        questions.map((q, i) => ({
-          exercise_id: exercise.id,
-          question_text: q.question,
-          options: q.options,
-          answer_index: q.answerIndex,
-          explain: q.explain,
-          sort_order: i + 1,
-        })),
-      );
+    exerciseId = (exercise as { id: string } | null)?.id ?? null;
+  }
+  if (exerciseId) {
+    const { data: existingQuestions } = await supabase
+      .from("questions")
+      .select("id")
+      .eq("exercise_id", exerciseId)
+      .order("sort_order", { ascending: true });
+    const qRows = (existingQuestions ?? []) as { id: string }[];
+    for (let i = 0; i < questions.length; i++) {
+      const row = {
+        question_text: questions[i].question,
+        options: questions[i].options,
+        answer_index: questions[i].answerIndex,
+        explain: questions[i].explain,
+        sort_order: i + 1,
+      };
+      if (qRows[i]) {
+        await supabase.from("questions").update(row).eq("id", qRows[i].id);
+      } else {
+        await supabase
+          .from("questions")
+          .insert({ exercise_id: exerciseId, ...row });
+      }
+    }
+    // حذف الأسئلة الزائدة فقط (لا ترتبط بها محاولات)
+    for (let i = questions.length; i < qRows.length; i++) {
+      await supabase.from("questions").delete().eq("id", qRows[i].id);
     }
   }
+
+  // ورقة العمل: تحديث الصف الموجود بدلا من حذفه وإعادة إنشائه
+  const { data: worksheetsData } = await supabase
+    .from("worksheets")
+    .select("id")
+    .eq("lesson_id", data.id)
+    .order("sort_order", { ascending: true })
+    .limit(1);
+  const wsRow = (worksheetsData?.[0] as { id: string } | undefined) ?? null;
   if (worksheet.length > 0) {
-    await supabase.from("worksheets").insert({
-      lesson_id: data.id,
-      title: "ورقة عمل الدرس",
-      items: worksheet,
-      sort_order: 1,
-    });
+    if (wsRow) {
+      await supabase
+        .from("worksheets")
+        .update({ title: "ورقة عمل الدرس", items: worksheet })
+        .eq("id", wsRow.id);
+    } else {
+      await supabase.from("worksheets").insert({
+        lesson_id: data.id,
+        title: "ورقة عمل الدرس",
+        items: worksheet,
+        sort_order: 1,
+      });
+    }
+  } else if (wsRow) {
+    await supabase.from("worksheets").delete().eq("id", wsRow.id);
   }
 
   revalidatePath("/admin/lessons");

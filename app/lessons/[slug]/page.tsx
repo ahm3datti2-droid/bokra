@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import OrderGame from "@/components/OrderGame";
 import Quiz from "@/components/Quiz";
 import PrintButton from "@/components/PrintButton";
 import {
@@ -29,6 +30,8 @@ type LessonView = {
   sections: { heading: string; text: string; examples: string[] }[];
   quiz: QuizQuestion[];
   worksheet: string[];
+  videoUrl?: string | null;
+  gameItems: string[];
   exerciseId?: string;
 };
 
@@ -39,6 +42,8 @@ type DbLessonRow = {
   subtitle: string | null;
   goals: unknown;
   content: unknown;
+  video_url: string | null;
+  game_items: unknown;
   published: boolean;
   unit_id: string;
 };
@@ -55,6 +60,15 @@ type DbQuestionRow = {
   explain: string | null;
 };
 
+function youtubeEmbedUrl(url: string): string | null {
+  const match =
+    url.match(/[?&]v=([A-Za-z0-9_-]{11})/) ??
+    url.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ??
+    url.match(/\/embed\/([A-Za-z0-9_-]{11})/) ??
+    url.match(/\/shorts\/([A-Za-z0-9_-]{11})/);
+  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+}
+
 export default async function LessonPage({ params }: { params: { slug: string } }) {
   const supabase = await getServerClient();
   const current = supabase ? await getCurrentUser() : null;
@@ -65,7 +79,7 @@ export default async function LessonPage({ params }: { params: { slug: string } 
   if (supabase) {
     const { data: lessonData } = await supabase
       .from("lessons")
-      .select("id, slug, title, subtitle, goals, content, published, unit_id")
+      .select("id, slug, title, subtitle, goals, content, video_url, game_items, published, unit_id")
       .eq("slug", params.slug)
       .single();
     const dbLesson = lessonData as DbLessonRow | null;
@@ -136,6 +150,10 @@ export default async function LessonPage({ params }: { params: { slug: string } 
         })),
         quiz,
         worksheet,
+        videoUrl: dbLesson.video_url,
+        gameItems: Array.isArray(dbLesson.game_items)
+          ? (dbLesson.game_items as string[])
+          : [],
         exerciseId,
       };
     }
@@ -157,6 +175,8 @@ export default async function LessonPage({ params }: { params: { slug: string } 
       sections: local.sections,
       quiz: local.quiz,
       worksheet: local.worksheet,
+      videoUrl: null,
+      gameItems: [],
     };
   }
 
@@ -211,6 +231,36 @@ export default async function LessonPage({ params }: { params: { slug: string } 
           </section>
         ))}
       </div>
+
+      {view.videoUrl && youtubeEmbedUrl(view.videoUrl) && (
+        <div className="mt-6 rounded-3xl border-2 border-royal bg-white p-6">
+          <h2 className="text-xl font-black text-royal-dark">شاهد الفيديو</h2>
+          <div className="mt-4 aspect-video w-full overflow-hidden rounded-2xl">
+            <iframe
+              src={youtubeEmbedUrl(view.videoUrl) ?? ""}
+              title="فيديو الدرس"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full"
+            />
+          </div>
+        </div>
+      )}
+      {view.videoUrl && !youtubeEmbedUrl(view.videoUrl) && (
+        <div className="mt-6 rounded-3xl border-2 border-royal bg-white p-6">
+          <h2 className="text-xl font-black text-royal-dark">شاهد الفيديو</h2>
+          <a
+            href={view.videoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-block rounded-full bg-royal px-6 py-3 font-black text-white shadow hover:bg-royal-dark"
+          >
+            فتح الفيديو في تبويب جديد
+          </a>
+        </div>
+      )}
+
+      {view.gameItems.length >= 2 && <OrderGame items={view.gameItems} />}
 
       {view.quiz.length > 0 && (
         <div className="mt-6">

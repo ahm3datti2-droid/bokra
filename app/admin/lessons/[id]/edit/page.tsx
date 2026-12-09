@@ -15,6 +15,8 @@ type LessonRow = {
   unit_id: string;
   goals: unknown;
   content: unknown;
+  video_url: string | null;
+  game_items: unknown;
   published: boolean;
 };
 
@@ -48,7 +50,7 @@ export default async function EditLessonPage({
 
   const { data: lessonData } = await supabase
     .from("lessons")
-    .select("id, slug, title, subtitle, unit_id, goals, content, published")
+    .select("id, slug, title, subtitle, unit_id, goals, content, video_url, game_items, published")
     .eq("id", params.id)
     .single();
   const lesson = lessonData as LessonRow | null;
@@ -118,6 +120,10 @@ export default async function EditLessonPage({
     })),
     questions,
     worksheet: Array.isArray(worksheetItems) ? worksheetItems : [],
+    videoUrl: lesson.video_url ?? "",
+    gameItems: Array.isArray(lesson.game_items)
+      ? (lesson.game_items as string[])
+      : [],
   };
 
   return (
