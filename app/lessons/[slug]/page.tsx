@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MemoryGame from "@/components/MemoryGame";
 import OrderGame from "@/components/OrderGame";
 import Quiz from "@/components/Quiz";
 import PrintButton from "@/components/PrintButton";
@@ -261,6 +262,8 @@ export default async function LessonPage({ params }: { params: { slug: string } 
       )}
 
       {view.gameItems.length >= 2 && <OrderGame items={view.gameItems} />}
+
+      {view.gameItems.length >= 2 && <MemoryGame items={view.gameItems} />}
 
       {view.quiz.length > 0 && (
         <div className="mt-6">
