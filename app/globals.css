@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --royal: #1d4ed8;
+  --royal-dark: #1e3a8a;
+  --turquoise: #06b6d4;
+  --sunny: #ffc107;
+  --coral: #ff6b4a;
+  --cream: #fffbf3;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--cream);
+  color: #1f2937;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+}
