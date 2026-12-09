@@ -11,9 +11,9 @@ export default function HomePage() {
             مجانية بالكامل للأهالي — بلا اشتراكات وبلا إعلانات للأطفال
           </p>
           <img
-            src="/logo.png"
+            src="/header.png"
             alt="بُكرة — نتعلم النهارده.. ونبني بكرة"
-            className="mx-auto mt-6 w-full max-w-2xl rounded-3xl shadow-lg"
+            className="mx-auto mt-6 w-full max-w-5xl rounded-3xl shadow-lg"
           />
           <h1 className="sr-only">بُكرة — نتعلم النهارده.. ونبني بكرة</h1>
           <p className="mt-4 text-2xl font-black sm:text-4xl">نتعلم النهارده.. ونبني بكرة</p>

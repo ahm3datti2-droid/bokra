@@ -14,6 +14,10 @@ export const metadata: Metadata = {
   title: "بُكرة — نتعلم النهارده.. ونبني بكرة",
   description:
     "منصة تعليمية عربية مجانية لتأسيس الأطفال من KG1 حتى الصف السادس الابتدائي في اللغة العربية واللغة الإنجليزية والرياضيات، وفق المنهج المصري الرسمي.",
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
