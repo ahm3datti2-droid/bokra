@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import SaveReportButton from "@/components/SaveReportButton";
+import PrintButton from "@/components/PrintButton";
 import DbNotConfigured from "@/components/DbNotConfigured";
 import { getGrade, getSubject } from "@/lib/data";
 import { getCurrentUser, getServerClient } from "@/lib/supabase/server";
@@ -191,6 +191,13 @@ export default async function WeeklyReportPage({
     weaknesses,
   };
 
+  // الحفظ التلقائي: التقرير يحفظ نفسه عند فتح الصفحة، ويتحدث طوال
+  // الأسبوع كلما فتحه ولي الأمر من جديد — بلا زر حفظ يدوي
+  const { error: autoSaveError } = await supabase.from("reports").upsert(
+    { student_id: child.id, week_start: weekStartIso, summary },
+    { onConflict: "student_id,week_start" },
+  );
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
       <Link href="/parent" className="no-print font-black text-turquoise-dark hover:text-royal">
@@ -292,12 +299,13 @@ export default async function WeeklyReportPage({
           </div>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-3 border-t border-gray-100 pt-6">
-          <SaveReportButton
-            studentId={child.id}
-            weekStart={weekStartIso}
-            summary={summary}
-          />
+        <div className="no-print mt-8 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6">
+          <PrintButton label="طباعة / حفظ PDF" />
+          <p className="text-sm font-bold text-gray-500">
+            {autoSaveError
+              ? "تعذر حفظ نسخة من هذا التقرير"
+              : "تم حفظ هذا التقرير تلقائيا — يتحدث مع كل نتيجة جديدة"}
+          </p>
         </div>
       </div>
     </div>

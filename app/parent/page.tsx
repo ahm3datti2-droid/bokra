@@ -24,6 +24,7 @@ type ProgressRow = {
   student_id: string;
   completed: boolean;
   stars: number;
+  updated_at: string;
 };
 
 type AttemptRow = {
@@ -94,7 +95,7 @@ export default async function ParentPage() {
   if (childIds.length > 0) {
     const { data: progressData } = await supabase
       .from("progress")
-      .select("student_id, completed, stars")
+      .select("student_id, completed, stars, updated_at")
       .in("student_id", childIds);
     ((progressData ?? []) as ProgressRow[]).forEach((p) => {
       const list = progressByChild.get(p.student_id) ?? [];
@@ -147,6 +148,20 @@ export default async function ParentPage() {
             const completed = childProgress.filter((p) => p.completed).length;
             const stars = childProgress.reduce((sum, p) => sum + (p.stars || 0), 0);
             const childAttempts = (attemptsByChild.get(child.id) ?? []).slice(0, 3);
+            // ملخص الأسبوع الحالي (آخر 7 أيام) لكل طفل
+            const weekStart = new Date();
+            weekStart.setDate(weekStart.getDate() - 6);
+            weekStart.setHours(0, 0, 0, 0);
+            const weekCompleted = childProgress.filter(
+              (p) => p.completed && new Date(p.updated_at) >= weekStart,
+            ).length;
+            const weekAttempts = (attemptsByChild.get(child.id) ?? []).filter(
+              (a) => new Date(a.created_at) >= weekStart,
+            );
+            const weekScore = weekAttempts.reduce((s, a) => s + a.score, 0);
+            const weekTotal = weekAttempts.reduce((s, a) => s + a.total, 0);
+            const weekAvg =
+              weekTotal > 0 ? Math.round((weekScore / weekTotal) * 100) : null;
             return (
               <div
                 key={child.id}
@@ -179,6 +194,13 @@ export default async function ParentPage() {
                     <p className="text-sm font-bold text-gray-600">نجوم الطفل</p>
                   </div>
                 </div>
+                <div className="mt-3 rounded-2xl bg-turquoise-light p-3 text-center">
+                  <p className="text-sm font-black text-royal-dark">هذا الأسبوع</p>
+                  <p className="mt-1 text-sm font-bold text-gray-700">
+                    {weekCompleted} دروس • {weekAttempts.length} اختبارات
+                    {weekAvg === null ? "" : ` • متوسط ${weekAvg}%`}
+                  </p>
+                </div>
                 <h3 className="mt-5 font-black text-royal-dark">آخر نتائج الاختبارات</h3>
                 {childAttempts.length === 0 ? (
                   <p className="mt-2 text-sm font-bold text-gray-500">
@@ -203,10 +225,11 @@ export default async function ParentPage() {
       )}
 
       <div className="mt-10 rounded-3xl bg-turquoise-light p-6">
-        <h2 className="text-xl font-black text-royal-dark">التقرير الأسبوعي</h2>
+        <h2 className="text-xl font-black text-royal-dark">التقرير الأسبوعي التلقائي</h2>
         <p className="mt-2 leading-relaxed text-gray-700">
           افتح التقرير الأسبوعي لأي طفل من بطاقته بالأعلى: الدروس المكتملة، ونتائج
-          الاختبارات، ونقاط القوة والضعف في المواد الثلاث، مع زر لطباعته أو حفظه PDF.
+          الاختبارات، ونقاط القوة والضعف في المواد الثلاث — ويحفظ التقرير نفسه
+          تلقائيا ويتحدث مع كل نتيجة جديدة، مع زر لطباعته أو حفظه PDF.
         </p>
       </div>
     </div>

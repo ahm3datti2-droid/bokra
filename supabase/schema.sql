@@ -217,6 +217,7 @@ create index if not exists idx_worksheets_lesson on public.worksheets (lesson_id
 create index if not exists idx_progress_student on public.progress (student_id);
 create index if not exists idx_achievements_student on public.achievements (student_id);
 create index if not exists idx_reports_student on public.reports (student_id);
+create unique index if not exists idx_reports_student_week on public.reports (student_id, week_start);
 
 -- ============================================================
 -- دالة مساعدة: هل المستخدم الحالي مدير؟
@@ -444,6 +445,27 @@ drop policy if exists "reports_select_parent" on public.reports;
 create policy "reports_select_parent" on public.reports
   for select using (
     public.is_admin() or exists (
+      select 1 from public.students s
+      where s.id = reports.student_id and s.parent_id = auth.uid()
+    )
+  );
+drop policy if exists "reports_insert_parent" on public.reports;
+create policy "reports_insert_parent" on public.reports
+  for insert with check (
+    exists (
+      select 1 from public.students s
+      where s.id = reports.student_id and s.parent_id = auth.uid()
+    )
+  );
+drop policy if exists "reports_update_parent" on public.reports;
+create policy "reports_update_parent" on public.reports
+  for update using (
+    exists (
+      select 1 from public.students s
+      where s.id = reports.student_id and s.parent_id = auth.uid()
+    )
+  ) with check (
+    exists (
       select 1 from public.students s
       where s.id = reports.student_id and s.parent_id = auth.uid()
     )

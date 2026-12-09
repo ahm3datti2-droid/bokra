@@ -1,4 +1,5 @@
-// إجراءات ولي الأمر: ربط حساب طالب بملف طفل، وحفظ التقرير الأسبوعي
+// إجراءات ولي الأمر: ربط حساب طالب بملف طفل
+// (حفظ التقرير الأسبوعي أصبح تلقائيا عند فتح صفحة التقرير)
 
 "use server";
 
@@ -54,39 +55,5 @@ export async function linkStudentAccount(
 
   revalidatePath("/parent");
   revalidatePath("/student");
-  return { ok: true };
-}
-
-export async function saveWeeklyReport(input: {
-  studentId: string;
-  weekStart: string;
-  summary: Record<string, unknown>;
-}): Promise<{ ok: boolean; error?: string }> {
-  const supabase = await getServerClient();
-  if (!supabase) {
-    return { ok: false, error: "قاعدة البيانات غير مهيأة بعد" };
-  }
-  const current = await getCurrentUser();
-  if (!current || current.profile?.role !== "parent") {
-    return { ok: false, error: "هذه الصفحة لولي الأمر فقط" };
-  }
-  const { data: child } = await supabase
-    .from("students")
-    .select("id")
-    .eq("id", input.studentId)
-    .eq("parent_id", current.user.id)
-    .single();
-  if (!child) {
-    return { ok: false, error: "ملف الطفل غير موجود" };
-  }
-  const { error } = await supabase.from("reports").insert({
-    student_id: input.studentId,
-    week_start: input.weekStart,
-    summary: input.summary,
-  });
-  if (error) {
-    return { ok: false, error: "تعذر حفظ التقرير" };
-  }
-  revalidatePath("/parent");
   return { ok: true };
 }
