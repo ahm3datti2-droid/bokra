@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import DeleteLessonButton from "@/components/DeleteLessonButton";
 import DbNotConfigured from "@/components/DbNotConfigured";
 import { getGrade, getSubject } from "@/lib/data";
-import { toggleLessonPublish } from "@/lib/actions/admin-lessons";
+import { toggleLessonPublishAction } from "@/lib/actions/admin-lessons";
 import { getCurrentUser, getServerClient } from "@/lib/supabase/server";
 
 type LessonRow = {
@@ -124,9 +124,11 @@ export default async function AdminLessonsPage() {
                           تعديل
                         </Link>
                         <form
-                          action={async () => {
-                            await toggleLessonPublish(l.id, !l.published);
-                          }}
+                          action={toggleLessonPublishAction.bind(
+                            null,
+                            l.id,
+                            !l.published,
+                          )}
                         >
                           <button
                             type="submit"

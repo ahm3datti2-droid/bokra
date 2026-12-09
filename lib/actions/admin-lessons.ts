@@ -247,6 +247,16 @@ export async function toggleLessonPublish(
   return { ok: true };
 }
 
+// نسخة ترجع void لنموذج النشر في قائمة الدروس: الدوال المضمنة داخل
+// map لا تُحوَّل إلى Server Action (خطأ: Functions cannot be passed
+// directly to Client Components)، والنمط الموثق هو bind لدالة عليا
+export async function toggleLessonPublishAction(
+  id: string,
+  published: boolean,
+): Promise<void> {
+  await toggleLessonPublish(id, published);
+}
+
 export async function deleteLesson(
   id: string,
 ): Promise<{ ok: boolean; error?: string }> {
