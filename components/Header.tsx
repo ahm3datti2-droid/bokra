@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AuthNav from "./AuthNav";
 
 export default function Header() {
   return (
@@ -33,6 +34,7 @@ export default function Header() {
           >
             للأهالي
           </Link>
+          <AuthNav />
         </nav>
       </div>
     </header>

@@ -2,6 +2,9 @@
 -- بُكرة BOKRA — مخطط قاعدة البيانات
 -- PostgreSQL + Supabase (Auth + Storage)
 -- المرحلة 1: إنشاء الجداول + RLS + GRANTs + بيانات أولية
+-- المرحلة 2: جدول profiles (طالب / ولي أمر / مدير) + ربط ولي الأمر
+-- بأبنائه عبر parent_children + ربط حساب الطالب بملف الطالب
+-- عبر students.user_id + إنشاء الملف تلقائيا عند التسجيل
 --
 -- مهم جدا: جداول SQL الخام لا تأخذ أي صلاحيات تلقائيا.
 -- سياسات RLS وحدها لا تكفي، لذلك توجد GRANTs صريحة في
@@ -12,13 +15,15 @@
 create extension if not exists "pgcrypto";
 
 -- ------------------------------------------------------------
--- 1) users: حسابات المنصة (مرتبطة بـ Supabase Auth)
+-- 1) profiles: حسابات المنصة (مرتبطة بـ Supabase Auth)
+-- الدور: student (طالب) أو parent (ولي أمر) أو admin (مدير)
+-- يُنشأ الصف تلقائيا عند التسجيل عبر trigger handle_new_user
 -- ------------------------------------------------------------
-create table if not exists public.users (
+create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text not null,
   full_name text,
-  role text not null default 'parent' check (role in ('parent', 'admin')),
+  role text not null default 'parent' check (role in ('student', 'parent', 'admin')),
   is_admin boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -62,12 +67,15 @@ create table if not exists public.subjects (
 create table if not exists public.students (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid not null references public.parents (id) on delete cascade,
+  user_id uuid unique references auth.users (id) on delete set null,
   name text not null,
   grade_slug text not null references public.grades (slug),
   birth_date date,
   avatar text,
   created_at timestamptz not null default now()
 );
+-- ربط حساب الطالب بملف الطالب: يسمح للطالب بالدخول بحسابه
+-- الخاص ورؤية لوحته، ويبقى فارغا حتى يربطه ولي الأمر
 
 -- ------------------------------------------------------------
 -- 6) units: وحدات كل مادة في كل مرحلة
@@ -182,10 +190,24 @@ create table if not exists public.reports (
   created_at timestamptz not null default now()
 );
 
+-- ------------------------------------------------------------
+-- 15) parent_children: ربط ولي الأمر بأبنائه
+-- يسمح لطفل واحد بأن يكون له أكثر من ولي أمر، ولولي الأمر
+-- بأكثر من طفل. students.parent_id يبقى الرابط الأساسي.
+-- ------------------------------------------------------------
+create table if not exists public.parent_children (
+  parent_id uuid not null references public.parents (id) on delete cascade,
+  student_id uuid not null references public.students (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (parent_id, student_id)
+);
+
 -- ============================================================
 -- الفهارس
 -- ============================================================
 create index if not exists idx_students_parent on public.students (parent_id);
+create index if not exists idx_students_user on public.students (user_id);
+create index if not exists idx_parent_children_student on public.parent_children (student_id);
 create index if not exists idx_units_grade_subject on public.units (grade_slug, subject_slug);
 create index if not exists idx_lessons_unit on public.lessons (unit_id);
 create index if not exists idx_exercises_lesson on public.exercises (lesson_id);
@@ -198,7 +220,7 @@ create index if not exists idx_reports_student on public.reports (student_id);
 
 -- ============================================================
 -- دالة مساعدة: هل المستخدم الحالي مدير؟
--- يجب تعريفها بعد جدول users
+-- يجب تعريفها بعد جدول profiles
 -- ============================================================
 create or replace function public.is_admin()
 returns boolean
@@ -207,19 +229,53 @@ security definer
 stable
 as $$
   select exists (
-    select 1 from public.users
+    select 1 from public.profiles
     where id = auth.uid() and is_admin = true
   );
 $$;
 
 -- ============================================================
+-- إنشاء ملف الحساب تلقائيا عند التسجيل في Supabase Auth
+-- يقرأ الاسم والدور من بيانات التسجيل (user_metadata)
+-- والدور الافتراضي ولي أمر
+-- ============================================================
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  insert into public.profiles (id, email, full_name, role)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.raw_user_meta_data ->> 'role', 'parent')
+  )
+  on conflict (id) do nothing;
+  if coalesce(new.raw_user_meta_data ->> 'role', 'parent') = 'parent' then
+    insert into public.parents (id, full_name)
+    values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''))
+    on conflict (id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ============================================================
 -- تفعيل RLS على كل الجداول
 -- ============================================================
-alter table public.users enable row level security;
+alter table public.profiles enable row level security;
 alter table public.parents enable row level security;
 alter table public.grades enable row level security;
 alter table public.subjects enable row level security;
 alter table public.students enable row level security;
+alter table public.parent_children enable row level security;
 alter table public.units enable row level security;
 alter table public.lessons enable row level security;
 alter table public.exercises enable row level security;
@@ -234,16 +290,30 @@ alter table public.reports enable row level security;
 -- سياسات RLS
 -- ============================================================
 
--- users: المستخدم يرى صفه فقط، والمدير يرى الكل
-drop policy if exists "users_select_own" on public.users;
-create policy "users_select_own" on public.users
+-- profiles: المستخدم يرى صفه فقط، والمدير يرى الكل
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own" on public.profiles
   for select using (id = auth.uid() or public.is_admin());
-drop policy if exists "users_insert_own" on public.users;
-create policy "users_insert_own" on public.users
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles
   for insert with check (id = auth.uid());
-drop policy if exists "users_update_own" on public.users;
-create policy "users_update_own" on public.users
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles
   for update using (id = auth.uid() or public.is_admin());
+drop policy if exists "profiles_update_admin" on public.profiles;
+create policy "profiles_update_admin" on public.profiles
+  for update using (public.is_admin()) with check (public.is_admin());
+
+-- parent_children: ولي الأمر يرى روابطه فقط، والمدير يرى الكل
+drop policy if exists "parent_children_select_parent" on public.parent_children;
+create policy "parent_children_select_parent" on public.parent_children
+  for select using (parent_id = auth.uid() or public.is_admin());
+drop policy if exists "parent_children_insert_parent" on public.parent_children;
+create policy "parent_children_insert_parent" on public.parent_children
+  for insert with check (parent_id = auth.uid() or public.is_admin());
+drop policy if exists "parent_children_delete_parent" on public.parent_children;
+create policy "parent_children_delete_parent" on public.parent_children
+  for delete using (parent_id = auth.uid() or public.is_admin());
 
 -- parents: ولي الأمر يرى صفه فقط، والمدير يرى الكل
 drop policy if exists "parents_select_own" on public.parents;
@@ -399,9 +469,10 @@ grant select on public.worksheets to anon, authenticated;
 
 -- حسابات وبيانات الطلاب: قراءة وكتابة للمستخدمين المسجلين
 -- (تقييد من يرى ماذا يتم عبر سياسات RLS أعلاه)
-grant select, insert, update, delete on public.users to authenticated;
+grant select, insert, update, delete on public.profiles to authenticated;
 grant select, insert, update, delete on public.parents to authenticated;
 grant select, insert, update, delete on public.students to authenticated;
+grant select, insert, update, delete on public.parent_children to authenticated;
 grant select, insert, update, delete on public.attempts to authenticated;
 grant select, insert, update, delete on public.progress to authenticated;
 grant select, insert, update, delete on public.achievements to authenticated;
