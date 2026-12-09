@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import AddChildForm from "@/components/AddChildForm";
+import CreateStudentAccountForm from "@/components/CreateStudentAccountForm";
 import LinkStudentForm from "@/components/LinkStudentForm";
 import DbNotConfigured from "@/components/DbNotConfigured";
 import { getGrade } from "@/lib/data";
@@ -34,6 +35,22 @@ type AttemptRow = {
   created_at: string;
   exercises: { title: string } | null;
 };
+
+type NotificationRow = {
+  id: string;
+  title: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+};
+
+function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("ar-EG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}
 
 export default async function ParentPage() {
   const supabase = await getServerClient();
@@ -115,6 +132,22 @@ export default async function ParentPage() {
     });
   }
 
+  // إشعارات ولي الأمر: إكمال الدروس — وتُعلم كمقروءة عند فتح اللوحة
+  const { data: notificationsData } = await supabase
+    .from("notifications")
+    .select("id, title, body, is_read, created_at")
+    .eq("parent_id", current.user.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+  const notifications = (notificationsData ?? []) as NotificationRow[];
+  if (notifications.some((n) => !n.is_read)) {
+    await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("parent_id", current.user.id)
+      .eq("is_read", false);
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
       <h1 className="text-3xl font-black text-royal-dark">
@@ -127,7 +160,44 @@ export default async function ParentPage() {
       <h2 className="mt-10 text-2xl font-black text-royal-dark">أضف طفلا جديدا</h2>
       <AddChildForm />
 
-      <h2 className="mt-10 text-2xl font-black text-royal-dark">اربط حساب طالب بملف طفلك</h2>
+      <h2 className="mt-10 text-2xl font-black text-royal-dark">الإشعارات</h2>
+      {notifications.length === 0 ? (
+        <p className="mt-3 font-bold text-gray-500">
+          لا توجد إشعارات بعد — عندما يكمل طفلك درسا يظهر إشعار هنا
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {notifications.map((n) => (
+            <li
+              key={n.id}
+              className={`rounded-2xl border-2 p-4 ${
+                n.is_read
+                  ? "border-gray-100 bg-white"
+                  : "border-sunny bg-sunny-light"
+              }`}
+            >
+              <p className="font-black text-royal-dark">{n.title}</p>
+              <p className="mt-1 text-sm font-bold text-gray-700">{n.body}</p>
+              <p className="mt-1 text-xs font-bold text-gray-500">
+                {formatDay(n.created_at)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 className="mt-10 text-2xl font-black text-royal-dark">أنشئ حساب طالب لطفلك</h2>
+      <p className="mt-2 font-bold text-gray-500">
+        اكتب بريدا وكلمة سر لحساب الطالب، وسينشأ الحساب ويرتبط بملف طفلك فورا
+        وأنت مسجل كولي أمر — وبعدها يسجل طفلك الدخول به من صفحة الدخول
+      </p>
+      <CreateStudentAccountForm
+        children={children
+          .filter((c) => !c.user_id)
+          .map((c) => ({ id: c.id, name: c.name }))}
+      />
+
+      <h2 className="mt-10 text-2xl font-black text-royal-dark">اربط حساب طالب موجود بملف طفلك</h2>
       <p className="mt-2 font-bold text-gray-500">
         إن كان لطفلك حساب طالب خاص به، اكتب بريده هنا ليرى لوحته ونتائجه ونجومه عند دخوله
       </p>

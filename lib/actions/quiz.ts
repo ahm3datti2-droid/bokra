@@ -81,6 +81,22 @@ export async function saveQuizAttempt(input: {
     return { ok: false, error: "تعذر حفظ التقدم" };
   }
 
+  // إشعار داخل لوحة ولي الأمر بإكمال الطفل الدرس (لا يفشل الحفظ إن تعذر)
+  const { data: lessonRow } = await supabase
+    .from("lessons")
+    .select("title")
+    .eq("id", input.lessonId)
+    .single();
+  if (student.parent_id && lessonRow) {
+    await supabase.from("notifications").insert({
+      parent_id: student.parent_id,
+      student_id: input.studentId,
+      kind: "quiz",
+      title: "أكمل طفلك درسا جديدا",
+      body: `${(lessonRow as { title: string }).title} — ${input.score} من ${input.total} (${bestStars} نجوم)`,
+    });
+  }
+
   revalidatePath(`/lessons/${input.lessonSlug}`);
   revalidatePath("/student");
   revalidatePath("/parent");

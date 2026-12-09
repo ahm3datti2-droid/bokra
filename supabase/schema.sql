@@ -191,6 +191,21 @@ create table if not exists public.reports (
 );
 
 -- ------------------------------------------------------------
+-- 14b) notifications: إشعارات داخل لوحة ولي الأمر (المرحلة 10)
+-- يكتبها حفظ نتيجة الاختبار عند إكمال الطفل درسا
+-- ------------------------------------------------------------
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null references public.parents (id) on delete cascade,
+  student_id uuid not null references public.students (id) on delete cascade,
+  kind text not null default 'quiz',
+  title text not null,
+  body text not null,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
 -- 15) parent_children: ربط ولي الأمر بأبنائه
 -- يسمح لطفل واحد بأن يكون له أكثر من ولي أمر، ولولي الأمر
 -- بأكثر من طفل. students.parent_id يبقى الرابط الأساسي.
@@ -218,6 +233,7 @@ create index if not exists idx_progress_student on public.progress (student_id);
 create index if not exists idx_achievements_student on public.achievements (student_id);
 create index if not exists idx_reports_student on public.reports (student_id);
 create unique index if not exists idx_reports_student_week on public.reports (student_id, week_start);
+create index if not exists idx_notifications_parent on public.notifications (parent_id, created_at desc);
 
 -- ============================================================
 -- دالة مساعدة: هل المستخدم الحالي مدير؟
@@ -474,6 +490,36 @@ drop policy if exists "reports_write_admin" on public.reports;
 create policy "reports_write_admin" on public.reports
   for all using (public.is_admin()) with check (public.is_admin());
 
+-- إشعارات ولي الأمر داخل لوحته (المرحلة 10)
+alter table public.notifications enable row level security;
+drop policy if exists "notifications_select_parent" on public.notifications;
+create policy "notifications_select_parent" on public.notifications
+  for select using (parent_id = auth.uid());
+drop policy if exists "notifications_insert_student" on public.notifications;
+create policy "notifications_insert_student" on public.notifications
+  for insert with check (
+    exists (
+      select 1 from public.students s
+      where s.id = notifications.student_id
+        and s.user_id = auth.uid()
+        and s.parent_id = notifications.parent_id
+    )
+  );
+drop policy if exists "notifications_insert_parent" on public.notifications;
+create policy "notifications_insert_parent" on public.notifications
+  for insert with check (
+    exists (
+      select 1 from public.students s
+      where s.id = notifications.student_id
+        and s.parent_id = auth.uid()
+        and s.parent_id = notifications.parent_id
+    )
+  );
+drop policy if exists "notifications_update_parent" on public.notifications;
+create policy "notifications_update_parent" on public.notifications
+  for update using (parent_id = auth.uid())
+  with check (parent_id = auth.uid());
+
 -- ============================================================
 -- GRANTs صريحة — بدونها تفشل القراءة بخطأ 42501
 -- RLS وحدها لا تمنح أي صلاحية لجداول SQL الخام
@@ -499,6 +545,7 @@ grant select, insert, update, delete on public.attempts to authenticated;
 grant select, insert, update, delete on public.progress to authenticated;
 grant select, insert, update, delete on public.achievements to authenticated;
 grant select, insert, update, delete on public.reports to authenticated;
+grant select, insert, update, delete on public.notifications to authenticated;
 
 -- إدارة المحتوى التعليمي للمسجلين (المدير عبر RLS)
 grant insert, update, delete on public.grades to authenticated;
