@@ -27,6 +27,7 @@ const EMPTY_QUESTION: LessonQuestionInput = {
   options: ["", "", ""],
   answerIndex: 0,
   explain: "",
+  imageUrl: "",
 };
 
 export default function LessonForm({
@@ -307,6 +308,14 @@ export default function LessonForm({
                 value={q.explain}
                 onChange={(e) => updateQuestion(i, { explain: e.target.value })}
                 placeholder="شرح الإجابة الصحيحة"
+                className="mt-2 w-full rounded-2xl border-2 border-gray-200 bg-white px-4 py-2 font-bold outline-none focus:border-turquoise"
+              />
+              <input
+                type="text"
+                dir="ltr"
+                value={q.imageUrl ?? ""}
+                onChange={(e) => updateQuestion(i, { imageUrl: e.target.value })}
+                placeholder="رابط صورة السؤال (اختياري — إن تركته فارغا تظهر صورة تلقائية)"
                 className="mt-2 w-full rounded-2xl border-2 border-gray-200 bg-white px-4 py-2 font-bold outline-none focus:border-turquoise"
               />
             </div>

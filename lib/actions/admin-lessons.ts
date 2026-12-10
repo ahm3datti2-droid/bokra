@@ -18,6 +18,7 @@ export type LessonQuestionInput = {
   options: string[];
   answerIndex: number;
   explain: string;
+  imageUrl?: string;
 };
 
 export type LessonFormData = {
@@ -81,6 +82,7 @@ export async function createLesson(
       options: q.options.map((o) => o.trim()),
       answerIndex: q.answerIndex,
       explain: q.explain.trim(),
+      imageUrl: (q.imageUrl ?? "").trim() || null,
     }));
   const worksheet = cleanLines(data.worksheet);
   const videoUrl = (data.videoUrl ?? "").trim();
@@ -139,6 +141,7 @@ export async function createLesson(
           options: q.options,
           answer_index: q.answerIndex,
           explain: q.explain,
+          image_url: q.imageUrl,
           sort_order: i + 1,
         })),
       );
@@ -185,6 +188,7 @@ export async function updateLesson(
       options: q.options.map((o) => o.trim()),
       answerIndex: q.answerIndex,
       explain: q.explain.trim(),
+      imageUrl: (q.imageUrl ?? "").trim() || null,
     }));
   const worksheet = cleanLines(data.worksheet);
   const videoUrl = (data.videoUrl ?? "").trim();
@@ -239,6 +243,7 @@ export async function updateLesson(
         options: questions[i].options,
         answer_index: questions[i].answerIndex,
         explain: questions[i].explain,
+        image_url: questions[i].imageUrl,
         sort_order: i + 1,
       };
       if (qRows[i]) {

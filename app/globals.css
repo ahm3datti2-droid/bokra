@@ -27,4 +27,16 @@ body {
   body {
     background: #ffffff;
   }
+  /* عند طباعة درس، تظهر ورقة العمل وحدها في الصفحة */
+  body:has(.worksheet-print) * {
+    visibility: hidden;
+  }
+  body:has(.worksheet-print) .worksheet-print,
+  body:has(.worksheet-print) .worksheet-print * {
+    visibility: visible;
+  }
+  body:has(.worksheet-print) .worksheet-print {
+    position: absolute;
+    inset: 0;
+  }
 }

@@ -127,6 +127,7 @@ create table if not exists public.questions (
   options jsonb not null default '[]'::jsonb,
   answer_index integer not null default 0,
   explain text,
+  image_url text,
   sort_order integer not null default 0
 );
 

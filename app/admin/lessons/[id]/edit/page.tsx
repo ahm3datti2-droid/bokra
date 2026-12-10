@@ -25,6 +25,7 @@ type QuestionRow = {
   options: unknown;
   answer_index: number;
   explain: string | null;
+  image_url: string | null;
 };
 
 export default async function EditLessonPage({
@@ -74,7 +75,7 @@ export default async function EditLessonPage({
   if (exercisesData && exercisesData.length > 0) {
     const { data: questionsData } = await supabase
       .from("questions")
-      .select("question_text, options, answer_index, explain")
+      .select("question_text, options, answer_index, explain, image_url")
       .eq("exercise_id", (exercisesData[0] as { id: string }).id)
       .order("sort_order", { ascending: true });
     questions = ((questionsData ?? []) as QuestionRow[]).map((q) => ({
@@ -82,6 +83,7 @@ export default async function EditLessonPage({
       options: Array.isArray(q.options) ? (q.options as string[]) : [],
       answerIndex: q.answer_index,
       explain: q.explain ?? "",
+      imageUrl: q.image_url ?? "",
     }));
   }
 

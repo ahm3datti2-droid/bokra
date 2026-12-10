@@ -59,6 +59,7 @@ type DbQuestionRow = {
   options: unknown;
   answer_index: number;
   explain: string | null;
+  image_url: string | null;
 };
 
 function youtubeEmbedUrl(url: string): string | null {
@@ -104,7 +105,7 @@ export default async function LessonPage({ params }: { params: { slug: string } 
         exerciseId = (exercisesData[0] as { id: string }).id;
         const { data: questionsData } = await supabase
           .from("questions")
-          .select("question_text, options, answer_index, explain")
+          .select("question_text, options, answer_index, explain, image_url")
           .eq("exercise_id", exerciseId)
           .order("sort_order", { ascending: true });
         quiz = ((questionsData ?? []) as DbQuestionRow[]).map((q) => ({
@@ -112,6 +113,7 @@ export default async function LessonPage({ params }: { params: { slug: string } 
           options: Array.isArray(q.options) ? (q.options as string[]) : [],
           answerIndex: q.answer_index,
           explain: q.explain ?? "",
+          imageUrl: q.image_url ?? null,
         }));
       }
 
@@ -278,7 +280,7 @@ export default async function LessonPage({ params }: { params: { slug: string } 
       )}
 
       {view.worksheet.length > 0 && (
-        <div className="mt-6 rounded-3xl border-2 border-sunny bg-white p-6">
+        <div className="worksheet-print mt-6 rounded-3xl border-2 border-sunny bg-white p-6">
           <h2 className="text-xl font-black text-royal-dark">ورقة العمل — للطباعة</h2>
           <p className="mt-1 text-sm font-bold text-gray-500">
             اطبع الورقة ودع طفلك يحلها بقلم الألوان، ثم راجعها معه.
@@ -288,7 +290,11 @@ export default async function LessonPage({ params }: { params: { slug: string } 
               <li key={i}>{w}</li>
             ))}
           </ol>
-          <PrintButton />
+          <PrintButton
+            title={view.title}
+            items={view.worksheet}
+            slug={view.slug}
+          />
         </div>
       )}
     </div>

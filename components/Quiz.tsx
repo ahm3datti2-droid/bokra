@@ -6,6 +6,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { QuizQuestion } from "@/lib/data";
+import QuestionPicture from "@/components/QuestionImage";
+import { emojiForWord } from "@/lib/question-images";
 import { saveQuizAttempt } from "@/lib/actions/quiz";
 
 export default function Quiz({
@@ -85,10 +87,24 @@ export default function Quiz({
             <p className="font-black text-ink">
               {qi + 1}. {q.question}
             </p>
+            {q.imageUrl ? (
+              <img
+                src={q.imageUrl}
+                alt={q.question}
+                className="mt-3 max-h-64 w-full rounded-2xl border-2 border-gray-100 object-contain bg-cream"
+              />
+            ) : (
+              <QuestionPicture
+                question={q.question}
+                options={q.options}
+                answerIndex={q.answerIndex}
+              />
+            )}
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               {q.options.map((opt, oi) => {
                 const chosen = picked[qi] === oi;
                 const isAnswer = oi === q.answerIndex;
+                const optEmoji = emojiForWord(opt);
                 let cls = "border-gray-200 bg-cream hover:border-turquoise";
                 if (picked[qi] !== null) {
                   if (chosen && isAnswer) cls = "border-green-500 bg-green-50 text-green-800";
@@ -104,6 +120,11 @@ export default function Quiz({
                     disabled={picked[qi] !== null}
                     className={`rounded-2xl border-2 px-4 py-3 text-lg font-black transition ${cls}`}
                   >
+                    {optEmoji && (
+                      <span aria-hidden="true" className="mr-1 text-2xl">
+                        {optEmoji}
+                      </span>
+                    )}
                     {opt}
                   </button>
                 );

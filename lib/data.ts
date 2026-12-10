@@ -24,6 +24,7 @@ export type QuizQuestion = {
   options: string[];
   answerIndex: number;
   explain: string;
+  imageUrl?: string | null;
 };
 
 export type Lesson = {
